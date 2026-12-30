@@ -1,0 +1,6 @@
+{
+  "name": "MAMO College Fine Arts Festival",
+  "description": "Official Fine Arts Festival Management System featuring structured result revisions, audited recalls, derived leaderboards, live schedule and notices, CSV exports, and on-demand result poster generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,59 @@
+{
+  "schedule": [
+    {
+      "sourceId": "SCH-001",
+      "eventCode": "ON-CLS-DAN",
+      "title": "Classical Dance (Solo)",
+      "eventDate": "2027-01-14",
+      "startTime": "09:30",
+      "endTime": "11:30",
+      "venue": "Main Auditorium",
+      "status": "completed",
+      "displayOrder": 1
+    },
+    {
+      "sourceId": "SCH-002",
+      "eventCode": "ON-GRP-DAN",
+      "title": "Group Dance",
+      "eventDate": "2027-01-14",
+      "startTime": "12:00",
+      "endTime": "14:00",
+      "venue": "Main Auditorium",
+      "status": "completed",
+      "displayOrder": 2
+    },
+    {
+      "sourceId": "SCH-003",
+      "eventCode": "ON-LIGHT-MUS",
+      "title": "Light Music (Solo)",
+      "eventDate": "2027-01-14",
+      "startTime": "14:30",
+      "endTime": "16:30",
+      "venue": "Seminar Hall A",
+      "status": "ongoing",
+      "displayOrder": 3
+    },
+    {
+      "sourceId": "SCH-004",
+      "eventCode": "OFF-ESS-ENG",
+      "title": "Essay Writing (English)",
+      "eventDate": "2027-01-15",
+      "startTime": "10:00",
+      "endTime": "11:30",
+      "venue": "Library Reading Room",
+      "status": "scheduled",
+      "displayOrder": 4
+    },
+    {
+      "sourceId": "SCH-005",
+      "eventCode": "ON-OPPANA",
+      "title": "Oppana",
+      "eventDate": "2027-01-15",
+      "startTime": "13:30",
+      "endTime": "16:00",
+      "venue": "Open Air Stage",
+      "status": "delayed",
+      "displayOrder": 5
+    }
+  ]
+}

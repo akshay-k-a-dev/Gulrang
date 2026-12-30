@@ -1,0 +1,44 @@
+{
+  "events": [
+    {
+      "sourceId": "OFF-001",
+      "code": "OFF-ESS-ENG",
+      "name": "Essay Writing (English)",
+      "participationType": "individual",
+      "stageType": "offstage",
+      "description": "Original argumentative essay written within ninety minutes on a prompt announced at the venue."
+    },
+    {
+      "sourceId": "OFF-002",
+      "code": "OFF-POE-MAL",
+      "name": "Poetry Writing (Malayalam)",
+      "participationType": "individual",
+      "stageType": "offstage",
+      "description": "Original Malayalam verse composition judged on meter, imagery, and thematic depth."
+    },
+    {
+      "sourceId": "OFF-003",
+      "code": "OFF-WTR",
+      "name": "Water Colour Painting",
+      "participationType": "individual",
+      "stageType": "offstage",
+      "description": "Live water colour composition executed on provided A3 archival paper."
+    },
+    {
+      "sourceId": "OFF-004",
+      "code": "OFF-QUIZ",
+      "name": "General Quiz",
+      "participationType": "group",
+      "stageType": "offstage",
+      "description": "Two-member department team quiz spanning literature, arts, history, and current affairs."
+    },
+    {
+      "sourceId": "OFF-005",
+      "code": "OFF-COLL",
+      "name": "Collage",
+      "participationType": "group",
+      "stageType": "offstage",
+      "description": "Mixed-media visual collage assembled from print clippings on a festival theme."
+    }
+  ]
+}
