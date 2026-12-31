@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { escapeCsvCell } from '../src/shared/scoring.ts';
-import { buildFastifyApp } from '../src/server/app.ts';
 
 async function runTests() {
+  // Ensure deterministic preview-mode isolation regardless of local .env credentials
+  process.env.SUPABASE_URL = '';
+  process.env.SUPABASE_ANON_KEY = '';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = '';
+  process.env.ADMIN_PASSCODE = '';
+  const { buildFastifyApp } = await import('../src/server/app.ts');
   const app = await buildFastifyApp();
   let passed = 0;
 
@@ -33,6 +38,14 @@ async function runTests() {
     const openapi = await app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
     assert.equal(openapi.statusCode, 200);
     assert.equal(JSON.parse(openapi.body).openapi, '3.1.0');
+
+    const events = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/events' })).body).items;
+    assert.equal(events.filter((e: { stageType: string }) => e.stageType === 'offstage').length, 0);
+
+    const sargapradipa = JSON.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/leaderboards/individuals?filter=sargapradipa' })).body,
+    ).items;
+    assert.equal(sargapradipa.length, 0);
   });
 
   await test('Unauthenticated admin mutations return 401 and first-run claim locks after one use', async () => {
@@ -283,6 +296,57 @@ async function runTests() {
     assert.equal(lbRestored.find((d: { departmentId: string }) => d.departmentId === testDeptAId).finalPoints, 0);
   });
 
+  await test('Offstage items are manually added and scored on result publication', async () => {
+    const offEvRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/events',
+      headers: authHeaders(),
+      payload: {
+        code: 'OFF-MANUAL-1',
+        name: 'Essay Writing (Manual)',
+        participationType: 'individual',
+        stageType: 'offstage',
+        description: 'Manually added offstage item for result entry.',
+      },
+    });
+    assert.equal(offEvRes.statusCode, 201);
+    const offEvent = JSON.parse(offEvRes.body);
+    assert.equal(offEvent.stageType, 'offstage');
+    assert.equal(offEvent.sourceType, 'manual');
+
+    const entryRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/events/${offEvent.id}/entries`,
+      headers: authHeaders(),
+      payload: { departmentId: testDeptBId, memberStudentIds: [studentB1] },
+    });
+    assert.equal(entryRes.statusCode, 201);
+    const offEntryId = JSON.parse(entryRes.body).id;
+
+    const draftRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/events/${offEvent.id}/results`,
+      headers: authHeaders(),
+      payload: { notes: 'Manual offstage result', winners: [{ position: 1, entryId: offEntryId }] },
+    });
+    assert.equal(draftRes.statusCode, 201);
+    const offRevId = JSON.parse(draftRes.body).id;
+
+    const pubRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/results/${offRevId}/publish`,
+      headers: authHeaders(),
+    });
+    assert.equal(pubRes.statusCode, 200);
+
+    const sargapradipa = JSON.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/leaderboards/individuals?filter=sargapradipa' })).body,
+    ).items;
+    assert.equal(sargapradipa.length, 1);
+    assert.equal(sargapradipa[0].studentId, studentB1);
+    assert.equal(sargapradipa[0].points, 5);
+  });
+
   await test('Events JSON import dry-run and confirm create audit import job', async () => {
     const payload = {
       events: [
@@ -318,6 +382,47 @@ async function runTests() {
     assert.equal(escapeCsvCell('@cmd'), "'@cmd");
 
     const tpl = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/result-template' })).body);
+    assert.equal(tpl.imageWidth, 2438);
+    assert.equal(tpl.imageHeight, 2975);
+    assert.equal(tpl.mimeType, 'image/png');
+
+    const tplImg = await app.inject({ method: 'GET', url: '/api/v1/result-template/image' });
+    assert.equal(tplImg.statusCode, 200);
+    assert.equal(tplImg.headers['content-type'], 'image/png');
+
+    // Verify individual poster formatting: {name, year, dept} + multiple tied at same spot
+    const indPosterRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/33333333-3333-4333-8333-333333333301/published-result',
+    });
+    assert.equal(indPosterRes.statusCode, 200);
+    const indPoster = JSON.parse(indPosterRes.body);
+    assert.equal(indPoster.placements[0].positionLabel, '1st');
+    assert.equal(indPoster.placements[0].entries[0].displayText, 'Ananya Nair, Year 3, Computer Science');
+
+    // Verify group poster formatting: department name only, multiple tied at 1st grouped under single 1st spot
+    const grpPosterRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/33333333-3333-4333-8333-333333333302/published-result',
+    });
+    assert.equal(grpPosterRes.statusCode, 200);
+    const grpPoster = JSON.parse(grpPosterRes.body);
+    assert.equal(grpPoster.placements[0].positionLabel, '1st');
+    assert.equal(grpPoster.placements[0].entries.length, 2);
+    assert.equal(grpPoster.placements[0].entries[0].displayText, 'Computer Science');
+    assert.equal(grpPoster.placements[0].entries[1].displayText, 'Commerce');
+    assert.equal(grpPoster.placements[0].entries[0].members.length, 0);
+
+    // Verify PNG download renders onto Result_Template.png at full resolution (2438x2975)
+    const pngRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events/33333333-3333-4333-8333-333333333302/poster.png',
+    });
+    assert.equal(pngRes.statusCode, 200);
+    assert.equal(pngRes.headers['content-type'], 'image/png');
+    assert.equal(pngRes.rawPayload.readUInt32BE(16), 2438);
+    assert.equal(pngRes.rawPayload.readUInt32BE(20), 2975);
+
     const delActive = await app.inject({
       method: 'DELETE',
       url: `/api/v1/admin/result-templates/${tpl.id}`,

@@ -42,8 +42,11 @@ export function buildOpenApiSpec() {
       '/events': { get: { summary: 'List active events with publication state', tags: ['Public'], responses: { '200': { description: 'Events' } } } },
       '/events/{id}': { get: { summary: 'Event detail with published result or neutral withdrawal notice', tags: ['Public'], responses: { '200': { description: 'Event detail' } } } },
       '/events/{eventId}/published-result': { get: { summary: 'Active published result payload for poster rendering', tags: ['Poster'], responses: { '200': { description: 'Poster data' } } } },
+      '/events/{eventId}/poster.png': { get: { summary: 'Download rendered result PNG on official Result_Template.png', tags: ['Poster'], responses: { '200': { description: 'image/png' } } } },
       '/results/{revisionId}/poster-data': { get: { summary: 'Published revision poster payload', tags: ['Poster'], responses: { '200': { description: 'Poster data' } } } },
+      '/results/{revisionId}/poster.png': { get: { summary: 'Download rendered revision result PNG on official Result_Template.png', tags: ['Poster'], responses: { '200': { description: 'image/png' } } } },
       '/result-template': { get: { summary: 'Active result poster template metadata & layout config', tags: ['Poster'], responses: { '200': { description: 'Template' } } } },
+      '/result-template/image': { get: { summary: 'Active result poster template image asset', tags: ['Poster'], responses: { '200': { description: 'image/png' } } } },
       '/leaderboards/departments': { get: { summary: 'Derived department rankings (competition ranking 1,1,3)', tags: ['Leaderboards'], responses: { '200': { description: 'Rankings' } } } },
       '/leaderboards/departments/export.csv': { get: { summary: 'Formula-safe department leaderboard CSV', tags: ['Leaderboards'], responses: { '200': { description: 'text/csv' } } } },
       '/leaderboards/individuals': { get: { summary: 'Derived individual rankings (overall, sargapradipa, kalapratibha, kalathilakam)', tags: ['Leaderboards'], responses: { '200': { description: 'Rankings' } } } },
@@ -69,6 +72,10 @@ export function buildOpenApiSpec() {
       '/admin/students': {
         get: { summary: 'Filter/search student profiles', tags: ['Admin Students'], security: [{ bearerAuth: [] }], responses: { '200': { description: 'Students' } } },
         post: { summary: 'Create reusable student profile with duplicate warning', tags: ['Admin Students'], security: [{ bearerAuth: [] }], responses: { '201': { description: 'Created' } } },
+      },
+      '/admin/events': {
+        get: { summary: 'List all events (onstage and offstage)', tags: ['Admin Events'], security: [{ bearerAuth: [] }], responses: { '200': { description: 'Events' } } },
+        post: { summary: 'Create onstage or offstage event manually', tags: ['Admin Events'], security: [{ bearerAuth: [] }], responses: { '201': { description: 'Created' } } },
       },
       '/admin/events/import/validate': {
         post: { summary: 'Dry-run validate events JSON payload', tags: ['Admin Events'], security: [{ bearerAuth: [] }], responses: { '200': { description: 'Validation report' } } },

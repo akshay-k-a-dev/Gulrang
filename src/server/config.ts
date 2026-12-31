@@ -56,7 +56,7 @@ export function getPgPool(): pg.Pool | null {
   return cachedPgPool;
 }
 
-export const DEFAULT_POSTER_TEMPLATE_URL = '/storage/result-templates/official/mamo-archival-2027.jpg';
+export const DEFAULT_POSTER_TEMPLATE_URL = '/api/v1/result-template/image';
 
 export function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true;

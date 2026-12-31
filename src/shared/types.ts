@@ -276,6 +276,20 @@ export interface PublicStudentProfile {
   totalIndividualPoints: number;
 }
 
+export interface PublicPosterPlacement {
+  position: 1 | 2 | 3;
+  positionLabel: '1st' | '2nd' | '3rd';
+  entries: Array<{
+    departmentName: string;
+    members: Array<{
+      fullName: string;
+      year: StudentYear;
+      yearLabel: string;
+    }>;
+    displayText: string;
+  }>;
+}
+
 export interface PublicPosterData {
   revisionId: string;
   eventId: string;
@@ -288,7 +302,13 @@ export interface PublicPosterData {
     entryLabel: string | null;
     departmentName: string;
     members: string[];
+    memberDetails?: Array<{
+      fullName: string;
+      year: StudentYear;
+      yearLabel: string;
+    }>;
   }>;
+  placements: PublicPosterPlacement[];
 }
 
 export interface PublicEventDetail {

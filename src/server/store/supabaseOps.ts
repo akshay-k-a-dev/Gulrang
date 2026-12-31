@@ -18,7 +18,8 @@ import type {
   StudentGender,
   StudentYear,
 } from '../../shared/types.ts';
-import { applyCompetitionRanking, getDepartmentPoints, getIndividualPoints } from '../../shared/scoring.ts';
+import { applyCompetitionRanking, getDepartmentPoints, getIndividualPoints, STUDENT_YEAR_LABELS } from '../../shared/scoring.ts';
+import { buildPosterPlacements } from '../../shared/poster.ts';
 import { getSupabaseAdmin } from '../config.ts';
 import { AppError } from '../errors.ts';
 
@@ -403,21 +404,27 @@ export const supabaseOps = {
       .select('id, name, participation_type, stage_type')
       .eq('id', rev.eventId)
       .single();
+    const participationType = ev?.participation_type || 'individual';
+    const activeWinners = rev.winners.filter((w) => !w.recall || w.recall.restoredAt !== null);
     return {
       revisionId: rev.id,
       eventId: rev.eventId,
       eventName: ev?.name || '',
-      participationType: ev?.participation_type || 'individual',
+      participationType,
       stageType: ev?.stage_type || 'onstage',
       publishedAt: rev.publishedAt,
-      winners: rev.winners
-        .filter((w) => !w.recall || w.recall.restoredAt !== null)
-        .map((w) => ({
-          position: w.position,
-          entryLabel: w.entryLabel,
-          departmentName: w.departmentName,
-          members: w.members.map((m) => m.fullName),
+      winners: activeWinners.map((w) => ({
+        position: w.position,
+        entryLabel: w.entryLabel,
+        departmentName: w.departmentName,
+        members: w.members.map((m) => m.fullName),
+        memberDetails: w.members.map((m) => ({
+          fullName: m.fullName,
+          year: m.year,
+          yearLabel: STUDENT_YEAR_LABELS[m.year] || m.year,
         })),
+      })),
+      placements: buildPosterPlacements(participationType, activeWinners),
     };
   },
 
@@ -549,6 +556,11 @@ export const supabaseOps = {
         createdAt: a.created_at,
         updatedAt: a.updated_at,
       }));
+  },
+
+  async getActiveTemplate(): Promise<ResultTemplate | null> {
+    const all = await this.listTemplates();
+    return all.find((t) => t.isActive) || all[0] || null;
   },
 
   async listTemplates(): Promise<ResultTemplate[]> {

@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import {
   applyCompetitionRanking,
   getDepartmentPoints,
   getIndividualPoints,
+  STUDENT_YEAR_LABELS,
 } from '../../shared/scoring.ts';
+import { buildPosterPlacements } from '../../shared/poster.ts';
+import { LOCAL_RESULT_TEMPLATE_PATH, renderPosterPng } from '../posterRenderer.ts';
 import type {
   AdminProfile,
   AdminRole,
@@ -971,7 +975,11 @@ export const festivalService = {
         .select('*')
         .single();
       if (error) throw error;
-      const ev: FestivalEvent = {
+      if (input.code && previewState.events.some((e) => e.code && e.code.toLowerCase() === input.code!.toLowerCase())) {
+      throw new AppError(409, 'DUPLICATE_EVENT_CODE', 'An event with this code already exists.');
+    }
+
+    const ev: FestivalEvent = {
         id: data.id,
         code: data.code,
         name: data.name,
@@ -986,6 +994,10 @@ export const festivalService = {
       };
       await recordAudit({ actor, action: 'event.create', entityType: 'event', entityId: ev.id, requestId, afterData: { name: ev.name, participationType: ev.participationType, stageType: ev.stageType } });
       return ev;
+    }
+
+    if (input.code && previewState.events.some((e) => e.code && e.code.toLowerCase() === input.code!.toLowerCase())) {
+      throw new AppError(409, 'DUPLICATE_EVENT_CODE', 'An event with this code already exists.');
     }
 
     const ev: FestivalEvent = {
@@ -1210,6 +1222,14 @@ export const festivalService = {
     }
     const event = getEventMap().get(raw.eventId)!;
     validateEntryMembership(event, raw.departmentId, memberStudentIds, getStudentMap(), getDeptMap());
+    for (const existing of previewState.entries) {
+      if (existing.eventId !== raw.eventId || existing.id === entryId) continue;
+      const overlap = memberStudentIds.find((sid) => existing.memberStudentIds.includes(sid));
+      if (overlap) {
+        const studentName = getStudentMap().get(overlap)?.fullName || overlap;
+        throw new AppError(409, 'DUPLICATE_EVENT_ENTRY', `Student "${studentName}" is already registered in another entry for this event.`);
+      }
+    }
     raw.memberStudentIds = [...memberStudentIds];
     await recordAudit({ actor, action: 'entry.replace_members', entityType: 'event_entry', entityId: raw.id, requestId, afterData: { memberCount: memberStudentIds.length } });
     return hydrateEntry(raw);
@@ -1856,11 +1876,13 @@ export const festivalService = {
   ): Promise<ScheduleItem> {
     const item = previewState.schedule.find((s) => s.id === id);
     if (!item) throw new AppError(404, 'NOT_FOUND', 'Schedule item not found.');
-    const before = { status: item.status, venue: item.venue, startTime: item.startTime };
-    Object.assign(item, input, { updatedAt: nowIso() });
-    if (item.startTime && item.endTime && item.endTime <= item.startTime) {
+    const nextStart = input.startTime !== undefined ? input.startTime : item.startTime;
+    const nextEnd = input.endTime !== undefined ? input.endTime : item.endTime;
+    if (nextStart && nextEnd && nextEnd <= nextStart) {
       throw new AppError(422, 'INVALID_TIME_RANGE', 'End time must be after start time.');
     }
+    const before = { status: item.status, venue: item.venue, startTime: item.startTime };
+    Object.assign(item, input, { updatedAt: nowIso() });
     await recordAudit({ actor, action: 'schedule.update', entityType: 'schedule_item', entityId: id, requestId, beforeData: before, afterData: { status: item.status, venue: item.venue } });
     await realtimeHub.emitPublic('schedule.updated', id);
     return { ...item };
@@ -2030,12 +2052,39 @@ export const festivalService = {
   },
 
   // ---- Result Templates & Poster Data ----
-  getActiveTemplate(): ResultTemplate | null {
+  async getActiveTemplate(): Promise<ResultTemplate | null> {
+    if (isSupabaseConfigured()) {
+      const tpl = await supabaseOps.getActiveTemplate();
+      if (tpl) return tpl;
+    }
     return previewState.templates.find((t) => t.isActive) || previewState.templates[0] || null;
   },
 
-  listTemplates(): ResultTemplate[] {
+  async listTemplates(): Promise<ResultTemplate[]> {
+    if (isSupabaseConfigured()) return supabaseOps.listTemplates();
     return [...previewState.templates];
+  },
+
+  async getActiveTemplateImage(): Promise<{ buffer: Buffer; mimeType: string }> {
+    const active = await this.getActiveTemplate();
+    if (isSupabaseConfigured() && active) {
+      const supabase = getSupabaseAdmin()!;
+      const { data, error } = await supabase.storage
+        .from(active.storageBucket)
+        .download(active.storagePath);
+      if (!error && data) {
+        return {
+          buffer: Buffer.from(await data.arrayBuffer()),
+          mimeType: active.mimeType || 'image/png',
+        };
+      }
+    }
+    try {
+      const buf = await fs.readFile(LOCAL_RESULT_TEMPLATE_PATH);
+      return { buffer: buf, mimeType: 'image/png' };
+    } catch {
+      throw new AppError(404, 'TEMPLATE_ASSET_MISSING', 'Active result template image is unavailable.');
+    }
   },
 
   async createSignedTemplateUploadUrl(fileName: string, contentType: 'image/png' | 'image/jpeg' | 'image/webp') {
@@ -2120,19 +2169,13 @@ export const festivalService = {
   },
 
   async getPosterDataByRevision(revisionId: string): Promise<PublicPosterData> {
+    if (isSupabaseConfigured()) return supabaseOps.getPosterDataByRevision(revisionId);
     const rev = previewState.revisions.find((r) => r.id === revisionId && r.status === 'published');
     if (!rev) throw new AppError(404, 'NOT_FOUND', 'Published result revision not found.');
     const hydrated = hydrateRevision(rev);
     const event = getEventMap().get(rev.eventId)!;
     // Exclude actively recalled winners from public poster data
-    const activeWinners = hydrated.winners
-      .filter((w) => !w.recall || w.recall.restoredAt !== null)
-      .map((w) => ({
-        position: w.position,
-        entryLabel: w.entryLabel,
-        departmentName: w.departmentName,
-        members: w.members.map((m) => m.fullName),
-      }));
+    const activeWinners = hydrated.winners.filter((w) => !w.recall || w.recall.restoredAt !== null);
 
     return {
       revisionId: rev.id,
@@ -2141,14 +2184,58 @@ export const festivalService = {
       participationType: event.participationType,
       stageType: event.stageType,
       publishedAt: rev.publishedAt,
-      winners: activeWinners,
+      winners: activeWinners.map((w) => ({
+        position: w.position,
+        entryLabel: w.entryLabel,
+        departmentName: w.departmentName,
+        members: w.members.map((m) => m.fullName),
+        memberDetails: w.members.map((m) => ({
+          fullName: m.fullName,
+          year: m.year,
+          yearLabel: STUDENT_YEAR_LABELS[m.year] || m.year,
+        })),
+      })),
+      placements: buildPosterPlacements(event.participationType, activeWinners),
     };
   },
 
   async getPublishedResultByEvent(eventId: string): Promise<PublicPosterData> {
+    if (isSupabaseConfigured()) {
+      const detail = await supabaseOps.getPublicEventDetail(eventId);
+      if (!detail.publishedResult) {
+        throw new AppError(404, 'NOT_FOUND', 'No active published result for this event.');
+      }
+      return detail.publishedResult;
+    }
     const rev = previewState.revisions.find((r) => r.eventId === eventId && r.status === 'published');
     if (!rev) throw new AppError(404, 'NOT_FOUND', 'No active published result for this event.');
     return this.getPosterDataByRevision(rev.id);
+  },
+
+  async renderRevisionPosterPng(revisionId: string): Promise<{ buffer: Buffer; fileName: string }> {
+    const posterData = await this.getPosterDataByRevision(revisionId);
+    const activeTpl = await this.getActiveTemplate();
+    let tplBuffer: Buffer | null = null;
+    if (isSupabaseConfigured() && activeTpl) {
+      const img = await this.getActiveTemplateImage();
+      tplBuffer = img.buffer;
+    }
+    const buffer = await renderPosterPng(posterData, activeTpl, tplBuffer);
+    const slug = posterData.eventName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'result';
+    return { buffer, fileName: `${slug}-result.png` };
+  },
+
+  async renderEventPosterPng(eventId: string): Promise<{ buffer: Buffer; fileName: string }> {
+    const posterData = await this.getPublishedResultByEvent(eventId);
+    const activeTpl = await this.getActiveTemplate();
+    let tplBuffer: Buffer | null = null;
+    if (isSupabaseConfigured() && activeTpl) {
+      const img = await this.getActiveTemplateImage();
+      tplBuffer = img.buffer;
+    }
+    const buffer = await renderPosterPng(posterData, activeTpl, tplBuffer);
+    const slug = posterData.eventName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'result';
+    return { buffer, fileName: `${slug}-result.png` };
   },
 
   async deleteTemplate(id: string, actor: AdminProfile, requestId: string): Promise<void> {

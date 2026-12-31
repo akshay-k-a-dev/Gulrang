@@ -73,6 +73,37 @@ export function sendError(
     });
   }
 
+  // Handle Fastify / plugin HTTP errors (e.g. 429 rate-limit, 400 malformed JSON, 413 body limit)
+  const fastifyStatus =
+    typeof error === 'object' &&
+    error !== null &&
+    'statusCode' in error &&
+    typeof (error as { statusCode: unknown }).statusCode === 'number'
+      ? (error as { statusCode: number }).statusCode
+      : null;
+
+  if (fastifyStatus !== null && fastifyStatus >= 400 && fastifyStatus < 500) {
+    const rawCode =
+      typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : undefined;
+    const code =
+      fastifyStatus === 429
+        ? 'RATE_LIMITED'
+        : rawCode || 'BAD_REQUEST';
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : 'The request could not be processed.';
+    return reply.status(fastifyStatus).send({
+      error: {
+        code,
+        message,
+        requestId,
+      },
+    });
+  }
+
   request.log.error({ err: error, requestId }, 'Unhandled API error');
   return reply.status(500).send({
     error: {

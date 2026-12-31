@@ -723,17 +723,43 @@ export async function registerApiRoutes(app: FastifyInstance) {
   });
 
   // -------------------------------------------------------------------------
-  // 8.13 & 8.14 Result Templates & Poster Data
+  // 8.13 & 8.14 Result Templates & Poster Data / PNG Download
   // -------------------------------------------------------------------------
   app.get('/result-template', async () => festivalService.getActiveTemplate());
+
+  app.get('/result-template/image', async (_request, reply) => {
+    const { buffer, mimeType } = await festivalService.getActiveTemplateImage();
+    return reply
+      .header('Content-Type', mimeType)
+      .header('Cache-Control', 'public, max-age=300')
+      .send(buffer);
+  });
+
+  app.get('/events/:eventId/poster.png', async (request, reply) => {
+    const { eventId } = request.params as { eventId: string };
+    const { buffer, fileName } = await festivalService.renderEventPosterPng(parseUuid(eventId, 'eventId'));
+    return reply
+      .header('Content-Type', 'image/png')
+      .header('Content-Disposition', `attachment; filename="${fileName}"`)
+      .send(buffer);
+  });
 
   app.get('/results/:revisionId/poster-data', async (request) => {
     const { revisionId } = request.params as { revisionId: string };
     return festivalService.getPosterDataByRevision(parseUuid(revisionId, 'revisionId'));
   });
 
+  app.get('/results/:revisionId/poster.png', async (request, reply) => {
+    const { revisionId } = request.params as { revisionId: string };
+    const { buffer, fileName } = await festivalService.renderRevisionPosterPng(parseUuid(revisionId, 'revisionId'));
+    return reply
+      .header('Content-Type', 'image/png')
+      .header('Content-Disposition', `attachment; filename="${fileName}"`)
+      .send(buffer);
+  });
+
   app.get('/admin/result-templates', { preHandler: [requireCapability('manage_templates')] }, async () => ({
-    items: festivalService.listTemplates(),
+    items: await festivalService.listTemplates(),
   }));
 
   app.post('/admin/result-templates/upload-url', { preHandler: [requireCapability('manage_templates')] }, async (request) => {
