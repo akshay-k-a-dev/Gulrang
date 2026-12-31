@@ -1,0 +1,167 @@
+
+{
+  "schedule": [
+    {
+      "day": 1,
+      "venues": [
+        {
+          "venue": "Venue 1",
+          "location": "Main Stage",
+          "events": [
+            {
+              "start_time": "09:30",
+              "end_time": "10:30",
+              "competition": "Mime"
+            },
+            {
+              "start_time": "10:30",
+              "end_time": "11:15",
+              "competition": "Bharathanatyam"
+            },
+            {
+              "start_time": "11:00",
+              "end_time": "12:00",
+              "competition": "Thiruvathira"
+            },
+            {
+              "start_time": "13:30",
+              "end_time": "16:00",
+              "competition": "Oppana"
+            }
+          ]
+        },
+        {
+          "venue": "Venue 2",
+          "location": "EDAM",
+          "events": [
+            {
+              "start_time": "09:30",
+              "end_time": "11:00",
+              "competition": "Nadanpattu",
+              "category": "Group"
+            },
+            {
+              "start_time": "11:00",
+              "end_time": "12:30",
+              "competition": "Group Song"
+            },
+            {
+              "start_time": "13:30",
+              "end_time": "16:00",
+              "competition": "Kathaprasangam"
+            }
+          ]
+        },
+        {
+          "venue": "Venue 3",
+          "location": "Microbiology Classroom",
+          "events": [
+            {
+              "start_time": "09:30",
+              "end_time": "10:00",
+              "competition": "Mimicry"
+            },
+            {
+              "start_time": "10:00",
+              "end_time": "11:30",
+              "competition": "Poem",
+              "language": "Arabic"
+            },
+            {
+              "start_time": "13:30",
+              "end_time": "15:00",
+              "competition": "Light Music",
+              "category": ["Male", "Female"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "venues": [
+        {
+          "venue": "Venue 1",
+          "location": "Main Stage",
+          "events": [
+            {
+              "start_time": "10:00",
+              "end_time": "11:00",
+              "competition": "Duffmuttu"
+            },
+            {
+              "start_time": "11:00",
+              "end_time": "12:00",
+              "competition": "Vattappattu"
+            },
+            {
+              "start_time": "12:00",
+              "end_time": "13:00",
+              "competition": "Nadodi Nritham",
+              "category": "Group"
+            },
+            {
+              "start_time": "13:00",
+              "end_time": "16:30",
+              "competition": "Drama"
+            }
+          ]
+        },
+        {
+          "venue": "Venue 2",
+          "location": "EDAM",
+          "events": [
+            {
+              "start_time": "09:30",
+              "end_time": "11:30",
+              "competition": "Mappilappattu",
+              "category": "Group"
+            },
+            {
+              "start_time": "11:30",
+              "end_time": "12:30",
+              "competition": "Patriotic Song",
+              "category": "Group"
+            },
+            {
+              "start_time": "13:30",
+              "end_time": "16:30",
+              "competition": "Mappilappattu",
+              "category": ["Male", "Female"]
+            }
+          ]
+        },
+        {
+          "venue": "Venue 3",
+          "location": "Microbiology Classroom",
+          "events": [
+            {
+              "start_time": "09:30",
+              "end_time": "10:30",
+              "competition": "Poem",
+              "language": "Malayalam"
+            },
+            {
+              "start_time": "10:30",
+              "end_time": "11:30",
+              "competition": "Poem",
+              "language": "English"
+            },
+            {
+              "start_time": "11:30",
+              "end_time": "12:30",
+              "competition": "Poem",
+              "language": "Urdu"
+            },
+            {
+              "start_time": "13:30",
+              "end_time": "14:30",
+              "competition": "Poem",
+              "language": "Hindi"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
